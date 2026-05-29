@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="h4 mb-1">Каталог публікацій</h1>
+    <div class="text-muted">Опубліковані наукові матеріали</div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-3 p-lg-4">
+    <form method="get" action="/publications" class="row g-2 g-lg-3">
+      <div class="col-12">
+        <label for="search_query" class="form-label">Пошук</label>
+        <input
+          type="text"
+          class="form-control"
+          id="search_query"
+          name="q"
+          value="{{ q or '' }}"
+          placeholder="Назва, автори або анотація"
+        >
+      </div>
+      <div class="col-12 col-lg-4">
+        <label for="category_id" class="form-label">Категорія</label>
+        <select class="form-select" id="category_id" name="category_id">
+          <option value="">Усі категорії</option>
+          {% for category in categories %}
+          <option value="{{ category.id }}" {% if category.id == selected_category_id %}selected{% endif %}>
+            {{ category.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-lg-5">
+        <label for="tags" class="form-label">Ключові слова</label>
+        <input
+          type="text"
+          class="form-control"
+          id="tags"
+          name="tags"
+          value="{{ tags_input or '' }}"
+          placeholder="Наприклад: machine learning, classification"
+        >
+        <div class="form-text">Кілька значень розділяйте комами. Пошук виконується за частковим збігом.</div>
+      </div>
+      <div class="col-12 col-lg-3 d-flex align-items-end">
+        <div class="d-flex flex-wrap gap-2 w-100 justify-content-start justify-content-lg-end">
+          <button type="submit" class="btn btn-primary">Застосувати</button>
+          <a class="btn btn-outline-secondary" href="/publications">Скинути</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if publications %}
+<div class="row g-4">
+  {% for article in publications %}
+  <div class="col-12">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+          <div>
+            <h2 class="h5 mb-1">{{ article.title }}</h2>
+            <div class="text-muted">{{ article.authors_text }}</div>
+          </div>
+          <div class="text-muted small">
+            {% set display_date = article.updated_at or article.created_at %}
+            {% if display_date %}
+            {{ display_date.strftime('%Y-%m-%d') }}
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <span class="badge bg-primary-subtle text-primary-emphasis">
+            {{ article.category.name if article.category else 'Без категорії' }}
+          </span>
+        </div>
+
+        <div class="mt-3">
+          <div class="text-muted small mb-2">Підтверджені ключові слова</div>
+          {% if article.tags %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for tag in article.tags %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ tag.name }}</span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="text-muted">Немає підтверджених ключових слів.</div>
+          {% endif %}
+        </div>
+
+        <div class="mt-3">
+          <div class="text-muted small mb-1">Анотація</div>
+          <p class="mb-0">
+            {{ article.abstract[:260] }}{% if article.abstract|length > 260 %}...{% endif %}
+          </p>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-4 gap-2">
+          <div class="text-muted small">
+            {% if article.updated_at %}
+            Оновлено: {{ article.updated_at.strftime('%Y-%m-%d') }}
+            {% else %}
+            Створено: {{ article.created_at.strftime('%Y-%m-%d') }}
+            {% endif %}
+          </div>
+          <a class="btn btn-outline-primary btn-sm" href="/publications/{{ article.id }}">Переглянути</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+  {% if published_total == 0 %}
+  <div class="alert alert-light border" role="alert">
+    Опублікованих публікацій поки немає.
+  </div>
+  {% elif has_filters %}
+  <div class="alert alert-info border" role="alert">
+    За заданими параметрами публікацій не знайдено.
+  </div>
+  {% else %}
+  <div class="alert alert-light border" role="alert">
+    Опублікованих публікацій поки немає.
+  </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

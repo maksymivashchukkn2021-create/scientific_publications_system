@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-3">
+  <a class="text-decoration-none text-muted" href="/publications">&larr; Назад до каталогу</a>
+</div>
+<div class="mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+    <div>
+      <h1 class="h4 mb-1">{{ article.title }}</h1>
+      <div class="text-muted">{{ article.authors_text }}</div>
+    </div>
+    <div class="text-muted small">
+      {% if article.updated_at %}
+      Оновлено: {{ article.updated_at.strftime('%Y-%m-%d') }}
+      {% else %}
+      Створено: {{ article.created_at.strftime('%Y-%m-%d') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-4">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <span class="badge bg-primary-subtle text-primary-emphasis">
+        {{ article.category.name if article.category else 'Без категорії' }}
+      </span>
+      {% if pdf_available %}
+      <span class="badge bg-success-subtle text-success-emphasis">PDF доступний</span>
+      {% endif %}
+    </div>
+
+    <div class="mb-4">
+      <div class="text-muted small mb-2">Підтверджені ключові слова</div>
+      {% if article.tags %}
+      <div class="d-flex flex-wrap gap-2">
+        {% for tag in article.tags %}
+        <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ tag.name }}</span>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-muted">Немає підтверджених ключових слів.</div>
+      {% endif %}
+    </div>
+
+    <div class="mb-4">
+      <div class="text-muted small mb-2">Анотація</div>
+      <p class="mb-0">{{ article.abstract }}</p>
+    </div>
+
+    {% if pdf_available %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="text-muted small">PDF: {{ pdf_filename }}</div>
+      <a class="btn btn-outline-primary" href="/articles/{{ article.id }}/pdf">Відкрити PDF</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

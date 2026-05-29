@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 mb-1">Категорії</h1>
+    <p class="text-muted mb-0">Довідник категорій для класифікації наукових публікацій.</p>
+  </div>
+</div>
+
+<div class="alert alert-secondary" role="alert">
+  Видалення категорій не реалізовано в MVP, щоб не порушити зв'язки з наявними публікаціями.
+</div>
+
+{% if categories %}
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Назва</th>
+          <th>Опис</th>
+          <th>Кількість публікацій</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in categories %}
+        <tr>
+          <td class="fw-semibold">{{ row.category.name }}</td>
+          <td>{{ row.category.description or '—' }}</td>
+          <td>
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ row.article_count }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-info" role="alert">Категорій поки немає.</div>
+{% endif %}
+{% endblock %}

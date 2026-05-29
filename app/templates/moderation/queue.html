@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 mb-1">Черга модерації</h1>
+    <p class="text-muted mb-0">Публікації зі статусом "На модерації".</p>
+  </div>
+</div>
+
+{% if not articles %}
+<div class="alert alert-info">Наразі немає публікацій на модерації.</div>
+{% else %}
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>ID</th>
+          <th>Назва</th>
+          <th>Подав користувач</th>
+          <th>Автори публікації</th>
+          <th>Категорія</th>
+          <th>Створено</th>
+          <th>Оновлено</th>
+          <th class="text-end">Дії</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for article in articles %}
+        <tr>
+          <td>{{ article.id }}</td>
+          <td class="fw-semibold">{{ article.title }}</td>
+          <td>
+            {% if article.author and article.author.email %}
+            {{ article.author.email }}
+            {% elif article.created_by %}
+            ID {{ article.created_by }}
+            {% else %}
+            —
+            {% endif %}
+          </td>
+          <td>{{ article.authors_text }}</td>
+          <td>{{ article.category.name if article.category else "—" }}</td>
+          <td>{{ article.created_at.strftime('%Y-%m-%d %H:%M') if article.created_at else "—" }}</td>
+          <td>{{ article.updated_at.strftime('%Y-%m-%d %H:%M') if article.updated_at else "—" }}</td>
+          <td class="text-end">
+            <a class="btn btn-outline-primary btn-sm" href="/moderation/articles/{{ article.id }}">Розглянути</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

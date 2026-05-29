@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 mb-1">Модерація публікації</h1>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="text-muted">Статус:</span>
+      <span class="badge bg-{{ status_badges.get(article.status.value, 'secondary') }}">
+        {{ status_labels.get(article.status.value, article.status.value) }}
+      </span>
+    </div>
+  </div>
+  <a class="btn btn-outline-secondary" href="/moderation/queue">Назад до черги</a>
+</div>
+
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h2 class="h6 mb-3">Метадані публікації</h2>
+        <div class="mb-3">
+          <div class="text-muted small">Назва</div>
+          <div class="fw-semibold">{{ article.title }}</div>
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small">Подав користувач</div>
+          <div>
+            {% if article.author and article.author.email %}
+            {{ article.author.email }}
+            {% elif article.created_by %}
+            ID {{ article.created_by }}
+            {% else %}
+            —
+            {% endif %}
+          </div>
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small">Автори публікації</div>
+          <div>{{ article.authors_text }}</div>
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small">Категорія</div>
+          <div>{{ article.category.name if article.category else "—" }}</div>
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small">Підтверджені ключові слова</div>
+          {% if article.tags %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for tag in article.tags %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ tag.name }}</span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="text-muted">Немає підтверджених ключових слів.</div>
+          {% endif %}
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small">Анотація</div>
+          <div class="border rounded p-3 bg-light">{{ article.abstract }}</div>
+        </div>
+        <div>
+          <div class="text-muted small">PDF</div>
+          {% if article.pdf_path %}
+          <a class="btn btn-outline-secondary btn-sm" href="/articles/{{ article.id }}/pdf">Відкрити PDF</a>
+          {% else %}
+          <div>PDF-файл не додано.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mt-4">
+      <div class="card-body p-4">
+        <h2 class="h6 mb-3">Рішення модератора</h2>
+        <form method="post" action="/moderation/articles/{{ article.id }}/decision" class="d-grid gap-3">
+          <div>
+            <label for="comment" class="form-label">Коментар</label>
+            <textarea class="form-control" id="comment" name="comment" rows="4"></textarea>
+            <div class="form-text">Коментар обов'язковий для рішень "Повернути на доопрацювання" та "Відхилити".</div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-success" name="decision" value="publish">Опублікувати</button>
+            <button type="submit" class="btn btn-warning" name="decision" value="needs_revision">Повернути на доопрацювання</button>
+            <button type="submit" class="btn btn-danger" name="decision" value="reject">Відхилити</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h2 class="h6 mb-3">ML-рекомендації</h2>
+        {% if ml_result %}
+        <div class="mb-3">
+          <div class="text-muted small">Передбачена категорія</div>
+          <div class="fw-semibold">{{ predicted_category_name or "—" }}</div>
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small mb-2">Рекомендовані ML ключові слова</div>
+          {% if ml_result.suggested_tags %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for tag in ml_result.suggested_tags %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ tag }}</span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="text-muted">Немає рекомендацій.</div>
+          {% endif %}
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small mb-2">Схожі публікації</div>
+          <div class="text-muted small mb-2">
+            Коефіцієнт подібності має значення від 0 до 1: що ближче значення до 1, то вища текстова подібність між публікаціями.
+          </div>
+          {% if ml_result.similar_articles %}
+          <ul class="list-group">
+            {% for item in ml_result.similar_articles %}
+            {% set similarity_value = '%.2f'|format(item.similarity) %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <span>{{ item.title }}</span>
+              <span class="badge bg-primary-subtle text-primary-emphasis">
+                Подібність: {{ similarity_value }}
+              </span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div class="text-muted">Схожих опублікованих матеріалів поки не знайдено.</div>
+          {% endif %}
+        </div>
+        {% set decision_raw = ml_result.user_decision or 'pending' %}
+        {% set decision_labels = {
+          'pending': 'Очікує підтвердження',
+          'accepted': 'Підтверджено без змін',
+          'corrected': 'Скориговано автором'
+        } %}
+        {% set decision_label = decision_labels.get(decision_raw, 'Невідомо') %}
+        <div class="d-flex flex-wrap gap-3 text-muted small">
+          <div>Версія ML-моделі: {{ ml_result.model_version or '—' }}</div>
+          <div>Статус підтвердження: {{ decision_label }}</div>
+        </div>
+        {% else %}
+        <div class="text-muted">ML-аналіз ще не запускався.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mt-4">
+      <div class="card-body p-4">
+        <h2 class="h6 mb-3">Коментарі модерації</h2>
+        {% if comments %}
+        <ul class="list-group">
+          {% for item in comments %}
+          <li class="list-group-item">
+            <div class="small text-muted mb-1">
+              {{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '' }}
+              {% if item.decision %}• {{ item.decision }}{% endif %}
+              {% if item.moderator and item.moderator.email %}
+              • Модератор: {{ item.moderator.email }}
+              {% elif item.moderator_id %}
+              • Модератор ID: {{ item.moderator_id }}
+              {% endif %}
+            </div>
+            <div>{{ item.comment }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="text-muted">Коментарів поки немає.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

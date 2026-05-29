@@ -1,0 +1,730 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center pt-2">
+  <div class="col-12 mx-auto" style="max-width: 1000px;">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4 p-lg-5">
+        {% if article and not editable %}
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <h1 class="h5 mb-0">Перегляд публікації</h1>
+          {% if article.status.value == 'draft' %}
+          <span class="badge bg-secondary">Чернетка</span>
+          {% elif article.status.value == 'under_review' %}
+          <span class="badge bg-warning text-dark">На модерації</span>
+          {% elif article.status.value == 'needs_revision' %}
+          <span class="badge bg-info text-dark">Потребує доопрацювання</span>
+          {% elif article.status.value == 'published' %}
+          <span class="badge bg-success">Опубліковано</span>
+          {% elif article.status.value == 'rejected' %}
+          <span class="badge bg-danger">Відхилено</span>
+          {% endif %}
+        </div>
+        {% if article.status.value == 'under_review' %}
+        <div class="alert alert-warning" role="alert">
+          Публікацію подано на модерацію. Редагування тимчасово недоступне. Якщо модератор поверне матеріал на доопрацювання, ви зможете внести зміни.
+        </div>
+        <div class="alert alert-secondary" role="alert">
+          Після відкликання публікація повернеться у статус чернетки, і її можна буде редагувати.
+        </div>
+        <form method="post" action="/articles/{{ article.id }}/withdraw" class="mb-4">
+          <button type="submit" class="btn btn-outline-danger">Відкликати з модерації</button>
+        </form>
+
+        {% if article %}
+        <hr class="my-4">
+        <div>
+          <div class="text-uppercase text-muted small fw-semibold mb-2">Матеріали публікації</div>
+          <h2 class="h6 mb-3">PDF-файл</h2>
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+              {% if pdf_file_exists %}
+              <div class="text-muted small">Поточний PDF-файл</div>
+              <div class="fw-semibold">{{ pdf_filename }}</div>
+              {% elif pdf_file_missing %}
+              <div class="alert alert-warning mb-0" role="alert">
+                PDF-файл вказаний у записі, але не знайдений у сховищі.
+              </div>
+              {% else %}
+              <div class="text-muted">PDF-файл не додано.</div>
+              {% endif %}
+            </div>
+            {% if pdf_file_exists %}
+            <a class="btn btn-outline-secondary btn-sm" href="/articles/{{ article.id }}/pdf">Відкрити PDF</a>
+            {% endif %}
+          </div>
+
+          {% if editable %}
+          <form
+            method="post"
+            action="/articles/{{ article.id }}/pdf"
+            enctype="multipart/form-data"
+            class="mt-3"
+          >
+            <label for="pdf_file_upload" class="form-label">Завантажити / замінити PDF-файл</label>
+            <div class="row g-2 align-items-center">
+              <div class="col-12 col-lg">
+                <input
+                  type="file"
+                  class="form-control"
+                  id="pdf_file_upload"
+                  name="pdf_file"
+                  accept="application/pdf"
+                >
+              </div>
+              <div class="col-12 col-lg-auto">
+                <button type="submit" class="btn btn-outline-primary w-100">Зберегти PDF</button>
+              </div>
+            </div>
+            <div class="form-text mt-2">
+              PDF зберігається лише після натискання кнопки «Зберегти PDF». Вибір файлу без збереження не прикріплює його до публікації.
+            </div>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% elif article.status.value == 'published' %}
+        <div class="alert alert-success" role="alert">
+          Публікацію опубліковано. Редагування недоступне.
+        </div>
+        {% elif article.status.value == 'rejected' %}
+        <div class="alert alert-danger" role="alert">
+          Публікацію відхилено. Редагування недоступне.
+        </div>
+        {% else %}
+        <div class="alert alert-secondary" role="alert">
+          Редагування для поточного статусу недоступне.
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <h1 class="h5 mb-0">{{ 'Редагувати публікацію' if article else 'Нова публікація' }}</h1>
+          {% if article and article.status.value == 'draft' %}
+          <span class="badge bg-secondary">Чернетка</span>
+          {% elif article and article.status.value == 'under_review' %}
+          <span class="badge bg-warning text-dark">На модерації</span>
+          {% elif article and article.status.value == 'needs_revision' %}
+          <span class="badge bg-info text-dark">Потребує доопрацювання</span>
+          {% elif article and article.status.value == 'published' %}
+          <span class="badge bg-success">Опубліковано</span>
+          {% elif article and article.status.value == 'rejected' %}
+          <span class="badge bg-danger">Відхилено</span>
+          {% endif %}
+        </div>
+        <p class="text-muted mb-4">
+          Заповніть основні метадані та завантажте PDF за потреби.
+        </p>
+        {% endif %}
+
+        {% if not has_categories %}
+        <div class="alert alert-warning" role="alert">
+          Категорії ще не налаштовані. Будь ласка, зверніться до адміністратора.
+        </div>
+        {% endif %}
+
+        {% if error and not (article and not editable and error == 'Редагування доступне лише для статусів чернетка або потребує доопрацювання.') %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+        {% endif %}
+
+        {% set current_title = form_data.title if form_data.title is defined else article.title if article else '' %}
+        {% set current_authors = form_data.authors_text if form_data.authors_text is defined else article.authors_text if article else '' %}
+        {% set current_abstract = form_data.abstract if form_data.abstract is defined else article.abstract if article else '' %}
+        {% set current_category = form_data.category_id if form_data.category_id is defined else article.category_id if article else '' %}
+
+        <form
+          method="post"
+          enctype="multipart/form-data"
+          action="{{ '/articles/' ~ article.id ~ '/edit' if article else '/articles/create' }}"
+          class="d-grid gap-3"
+        >
+          <div>
+            <label for="title" class="form-label">Назва</label>
+            <input
+              type="text"
+              class="form-control"
+              id="title"
+              name="title"
+              value="{{ current_title }}"
+              required
+              {% if not editable %}disabled{% endif %}
+            >
+          </div>
+          <div>
+            <label for="authors_text" class="form-label">Автори</label>
+            <input
+              type="text"
+              class="form-control"
+              id="authors_text"
+              name="authors_text"
+              value="{{ current_authors }}"
+              required
+              {% if not editable %}disabled{% endif %}
+            >
+          </div>
+          <div>
+            <label for="abstract" class="form-label">Анотація</label>
+            <textarea
+              class="form-control"
+              id="abstract"
+              name="abstract"
+              rows="12"
+              required
+              {% if not editable %}disabled{% endif %}
+            >{{ current_abstract }}</textarea>
+            <div class="form-text">ML-рекомендації найкраще працюють для англомовних анотацій.</div>
+          </div>
+          <div>
+            <label for="category_id" class="form-label">Поточна категорія статті</label>
+            <select
+              class="form-select"
+              id="category_id"
+              name="category_id"
+              {% if not editable or not has_categories %}disabled{% endif %}
+            >
+              <option value="">Без категорії</option>
+              {% for category in categories %}
+              <option value="{{ category.id }}" {% if category.id == current_category %}selected{% endif %}>
+                {{ category.name }}
+              </option>
+              {% endfor %}
+            </select>
+            {% if not has_categories %}
+            <input type="hidden" name="category_id" value="{{ current_category }}">
+            {% endif %}
+          </div>
+          {% if not article %}
+          <div>
+            <label for="pdf_file" class="form-label">PDF файл</label>
+            <input
+              type="file"
+              class="form-control"
+              id="pdf_file"
+              name="pdf_file"
+              accept="application/pdf"
+              {% if not editable %}disabled{% endif %}
+            >
+            <div class="form-text">Допускається лише формат PDF.</div>
+          </div>
+          {% endif %}
+          {% if editable %}
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+              {{ 'Оновити основні дані' if article else 'Створити чернетку і продовжити' }}
+            </button>
+            <a class="btn btn-outline-secondary" href="/articles/my">Скасувати</a>
+          </div>
+          {% if not article %}
+          <div class="form-text">
+            Після створення чернетки ви зможете запустити ML-аналіз, підтвердити ключові слова та подати публікацію на модерацію.
+          </div>
+          {% endif %}
+          {% else %}
+          <a class="btn btn-outline-secondary" href="/articles/my">Назад</a>
+          {% endif %}
+        </form>
+
+        {% if article %}
+        <hr class="my-4">
+        <div>
+          <h2 class="h6 mb-3">PDF-файл</h2>
+          {% if pdf_file_exists %}
+          <div class="mb-2">
+            <div class="text-muted small">Поточний PDF-файл</div>
+            <div class="fw-semibold">{{ pdf_filename }}</div>
+          </div>
+          <a class="btn btn-outline-secondary btn-sm" href="/articles/{{ article.id }}/pdf">Відкрити PDF</a>
+          {% elif pdf_file_missing %}
+          <div class="alert alert-warning mb-0" role="alert">
+            PDF-файл вказаний у записі, але не знайдений у сховищі.
+          </div>
+          {% else %}
+          <div class="text-muted">PDF-файл не додано.</div>
+          {% endif %}
+
+          {% if editable %}
+          <form
+            method="post"
+            action="/articles/{{ article.id }}/pdf"
+            enctype="multipart/form-data"
+            class="mt-3"
+          >
+            <label for="pdf_file_upload" class="form-label">Завантажити / замінити PDF-файл</label>
+            <div class="row g-2 align-items-center">
+              <div class="col-12 col-lg">
+                <input
+                  type="file"
+                  class="form-control"
+                  id="pdf_file_upload"
+                  name="pdf_file"
+                  accept="application/pdf"
+                >
+              </div>
+              <div class="col-12 col-lg-auto">
+                <button type="submit" class="btn btn-outline-primary w-100">Зберегти PDF</button>
+              </div>
+            </div>
+            <div class="form-text mt-2">
+              PDF зберігається лише після натискання кнопки «Зберегти PDF». Вибір файлу без збереження не прикріплює його до публікації.
+            </div>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if article and editable and moderation_comments is defined and moderation_comments %}
+<div class="row justify-content-center mt-4">
+  <div class="col-12 mx-auto" style="max-width: 1000px;">
+    {% if article.status.value == 'needs_revision' %}
+    {% set latest_comment = moderation_comments[0] %}
+    <div class="card border-warning bg-warning-subtle">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h6 mb-0">Коментар модератора</h2>
+          <span class="badge bg-warning text-dark">Останній коментар</span>
+        </div>
+        <div class="alert alert-warning mb-3" role="alert">
+          Публікацію повернено на доопрацювання. Ознайомтеся з коментарем модератора, внесіть зміни та подайте матеріал повторно.
+        </div>
+        <div class="mb-2">{{ latest_comment.comment }}</div>
+        <div class="small text-muted mb-3">
+          {% if latest_comment.created_at %}{{ latest_comment.created_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}
+          {% if latest_comment.moderator and latest_comment.moderator.email %}
+          • Модератор: {{ latest_comment.moderator.email }}
+          {% elif latest_comment.moderator_id %}
+          • Модератор ID: {{ latest_comment.moderator_id }}
+          {% endif %}
+        </div>
+        {% if moderation_comments|length > 1 %}
+        <div class="text-muted small fw-semibold mb-2">Попередні коментарі</div>
+        <ul class="list-group">
+          {% for item in moderation_comments[1:] %}
+          <li class="list-group-item">
+            <div class="small text-muted mb-1">
+              {% if item.created_at %}{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}
+              {% if item.moderator and item.moderator.email %}
+              • Модератор: {{ item.moderator.email }}
+              {% elif item.moderator_id %}
+              • Модератор ID: {{ item.moderator_id }}
+              {% endif %}
+            </div>
+            <div>{{ item.comment }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h2 class="h6 mb-3">Коментарі модератора</h2>
+        <ul class="list-group">
+          {% for item in moderation_comments %}
+          <li class="list-group-item{% if loop.first %} border-warning bg-warning-subtle{% endif %}">
+            <div class="small text-muted mb-1">
+              {% if loop.first %}
+              <span class="badge bg-warning text-dark">Останній</span>
+              {% endif %}
+              {% if item.created_at %}{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}
+              {% if item.moderator and item.moderator.email %}
+              • Модератор: {{ item.moderator.email }}
+              {% elif item.moderator_id %}
+              • Модератор ID: {{ item.moderator_id }}
+              {% endif %}
+            </div>
+            <div>{{ item.comment }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="row justify-content-center mt-4">
+  <div class="col-12 mx-auto" style="max-width: 1000px;">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h6 mb-0">ML-аналіз і фінальні метадані</h2>
+          {% if editable %}
+          <form method="post" action="/articles/{{ article.id }}/ml-analyze" data-loading class="m-0">
+            <button
+              type="submit"
+              class="btn {{ 'btn-outline-secondary btn-sm' if ml_result else 'btn-outline-primary' }}"
+              data-loading-text="Виконується ML-аналіз..."
+            >
+              {{ 'Повторити ML-аналіз' if ml_result else 'Запустити ML-аналіз' }}
+            </button>
+          </form>
+          {% endif %}
+        </div>
+
+        {% if not ml_result %}
+        <p class="text-muted mb-0">
+          Перед поданням потрібно виконати ML-аналіз. Система запропонує категорію, ключові слова та схожі публікації.
+        </p>
+        {% else %}
+        {% if editable %}
+        <form method="post" action="/articles/{{ article.id }}/ml-confirm" class="d-grid gap-3" data-loading id="final-metadata-form">
+          <div class="row g-4">
+            <div class="col-12 col-lg-6">
+              <div class="mb-3">
+                <div class="text-muted small">ML-рекомендована категорія</div>
+                <div class="fw-semibold">{{ predicted_category_name or 'Немає відповідної категорії в базі' }}</div>
+              </div>
+              <div class="mb-3">
+                <label for="ml_category_id" class="form-label">Фінальна категорія</label>
+                <select
+                  class="form-select"
+                  id="ml_category_id"
+                  name="category_id"
+                  {% if not has_categories %}disabled{% endif %}
+                >
+                  <option value="">Без категорії</option>
+                  {% for category in categories %}
+                  <option value="{{ category.id }}" {% if category.id == ml_form_category_id %}selected{% endif %}>
+                    {{ category.name }}
+                  </option>
+                  {% endfor %}
+                </select>
+                {% if not has_categories %}
+                <input type="hidden" name="category_id" value="{{ ml_form_category_id }}" class="js-category-id-input">
+                {% endif %}
+              </div>
+              <div class="mb-3">
+                <label for="tags_text" class="form-label">Фінальні ключові слова</label>
+                <input type="hidden" id="tags_text" name="tags_text" value="{{ ml_form_tags }}" class="js-tags-text-input">
+                <div class="d-flex flex-wrap gap-2" id="keyword-chips">
+                  {% set chip_tags = confirmed_tags if confirmed_tags else (ml_result.suggested_tags or []) %}
+                  {% for tag in chip_tags %}
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    data-tag="{{ tag.strip().lower() }}"
+                  >{{ tag }}</button>
+                  {% endfor %}
+                </div>
+                <div class="input-group mt-3">
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="custom_keyword"
+                    placeholder="Додати власне ключове слово"
+                  >
+                  <button class="btn btn-outline-secondary" type="button" id="add_keyword">
+                    Додати
+                  </button>
+                </div>
+                <div class="form-text">Натисніть на ключове слово, щоб додати або прибрати його.</div>
+              </div>
+              <button
+                type="submit"
+                class="btn btn-outline-secondary"
+                data-loading-text="Збереження..."
+                formaction="/articles/{{ article.id }}/ml-confirm"
+                formmethod="post"
+              >
+                Зберегти без подання
+              </button>
+            </div>
+            <div class="col-12 col-lg-6">
+              <div class="mb-3">
+                <div class="text-muted small mb-2">Рекомендовані ML ключові слова</div>
+                {% if ml_result.suggested_tags %}
+                <div class="d-flex flex-wrap gap-2">
+                  {% for tag in ml_result.suggested_tags %}
+                  <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ tag }}</span>
+                  {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-muted">Немає рекомендацій.</div>
+                {% endif %}
+              </div>
+              <div class="mb-3">
+                <div class="text-muted small mb-2">Схожі публікації</div>
+                <div class="text-muted small mb-2">
+                  Коефіцієнт подібності має значення від 0 до 1: що ближче значення до 1, то вища текстова подібність між публікаціями.
+                </div>
+                {% if ml_result.similar_articles %}
+                <ul class="list-group">
+                  {% for item in ml_result.similar_articles %}
+                  {% set similarity_value = '%.2f'|format(item.similarity) %}
+                  <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>{{ item.title }}</span>
+                    <span class="badge bg-primary-subtle text-primary-emphasis">
+                      Подібність: {{ similarity_value }}
+                    </span>
+                  </li>
+                  {% endfor %}
+                </ul>
+                {% else %}
+                <div class="text-muted">Схожих опублікованих матеріалів поки не знайдено.</div>
+                {% endif %}
+              </div>
+              {% set decision_raw = ml_result.user_decision or 'pending' %}
+              {% set decision_labels = {
+                'pending': 'Очікує підтвердження',
+                'accepted': 'Підтверджено без змін',
+                'corrected': 'Скориговано автором'
+              } %}
+              {% set decision_label = decision_labels.get(decision_raw, 'Невідомо') %}
+              <div class="d-flex flex-wrap gap-3">
+                <div class="text-muted small">Версія ML-моделі: {{ ml_result.model_version or '—' }}</div>
+                <div class="text-muted small">Статус підтвердження: {{ decision_label }}</div>
+              </div>
+            </div>
+          </div>
+        </form>
+        {% else %}
+        <div class="mb-3">
+          <div class="text-muted small">ML-рекомендована категорія</div>
+          <div class="fw-semibold">{{ predicted_category_name or 'Немає відповідної категорії в базі' }}</div>
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small mb-2">Підтверджені ключові слова</div>
+          {% if article.tags %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for tag in article.tags %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ tag.name }}</span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="text-muted">Немає підтверджених ключових слів.</div>
+          {% endif %}
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small mb-2">Рекомендовані ML ключові слова</div>
+          {% if ml_result.suggested_tags %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for tag in ml_result.suggested_tags %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ tag }}</span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="text-muted">Немає рекомендацій.</div>
+          {% endif %}
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small mb-2">Схожі публікації</div>
+          <div class="text-muted small mb-2">
+            Коефіцієнт подібності має значення від 0 до 1: що ближче значення до 1, то вища текстова подібність між публікаціями.
+          </div>
+          {% if ml_result.similar_articles %}
+          <ul class="list-group">
+            {% for item in ml_result.similar_articles %}
+            {% set similarity_value = '%.2f'|format(item.similarity) %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <span>{{ item.title }}</span>
+              <span class="badge bg-primary-subtle text-primary-emphasis">
+                Подібність: {{ similarity_value }}
+              </span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div class="text-muted">Схожих опублікованих матеріалів поки не знайдено.</div>
+          {% endif %}
+        </div>
+        {% set decision_raw = ml_result.user_decision or 'pending' %}
+        {% set decision_labels = {
+          'pending': 'Очікує підтвердження',
+          'accepted': 'Підтверджено без змін',
+          'corrected': 'Скориговано автором'
+        } %}
+        {% set decision_label = decision_labels.get(decision_raw, 'Невідомо') %}
+        <div class="d-flex flex-wrap gap-3">
+          <div class="text-muted small">Версія ML-моделі: {{ ml_result.model_version or '—' }}</div>
+          <div class="text-muted small">Статус підтвердження: {{ decision_label }}</div>
+        </div>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    const chipsContainer = document.getElementById("keyword-chips");
+    const hiddenInput = document.getElementById("tags_text");
+    const customInput = document.getElementById("custom_keyword");
+    const addButton = document.getElementById("add_keyword");
+    const categorySelect = document.getElementById("ml_category_id");
+    const finalForm = document.getElementById("final-metadata-form");
+    const tagsInputs = document.querySelectorAll(".js-tags-text-input");
+    const categoryInputs = document.querySelectorAll(".js-category-id-input");
+
+    if (!chipsContainer || !hiddenInput) {
+      return;
+    }
+
+    const normalize = (value) => value.trim().toLowerCase();
+
+    const getSelected = () => {
+      return Array.from(chipsContainer.querySelectorAll("button"))
+        .filter((btn) => btn.classList.contains("btn-primary"))
+        .map((btn) => btn.dataset.tag);
+    };
+
+    const setSelectedFromInput = () => {
+      const selected = new Set(
+        (hiddenInput.value || "")
+          .split(",")
+          .map(normalize)
+          .filter(Boolean)
+      );
+      chipsContainer.querySelectorAll("button[data-tag]").forEach((btn) => {
+        const isSelected = selected.has(btn.dataset.tag);
+        btn.classList.toggle("btn-primary", isSelected);
+        btn.classList.toggle("btn-outline-danger", !isSelected);
+      });
+    };
+
+    const syncHidden = () => {
+      const selected = getSelected().join(", ");
+      hiddenInput.value = selected;
+      tagsInputs.forEach((input) => {
+        input.value = selected;
+      });
+      if (categorySelect) {
+        categoryInputs.forEach((input) => {
+          input.value = categorySelect.value || "";
+        });
+      }
+    };
+
+    chipsContainer.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-tag]");
+      if (!button) {
+        return;
+      }
+      button.classList.toggle("btn-primary");
+      button.classList.toggle("btn-outline-danger");
+      syncHidden();
+    });
+
+    addButton.addEventListener("click", () => {
+      const value = normalize(customInput.value || "");
+      if (!value) {
+        return;
+      }
+      const existing = chipsContainer.querySelector(`button[data-tag="${value}"]`);
+      if (existing) {
+        existing.classList.add("btn-primary");
+        existing.classList.remove("btn-outline-danger");
+      } else {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn btn-sm btn-primary";
+        button.dataset.tag = value;
+        button.textContent = value;
+        chipsContainer.appendChild(button);
+      }
+      customInput.value = "";
+      syncHidden();
+    });
+
+    if (categorySelect) {
+      categoryInputs.forEach((input) => {
+        input.value = categorySelect.value || "";
+      });
+      categorySelect.addEventListener("change", () => {
+        categoryInputs.forEach((input) => {
+          input.value = categorySelect.value || "";
+        });
+      });
+    }
+
+    if (finalForm) {
+      finalForm.addEventListener("submit", () => {
+        syncHidden();
+      });
+    }
+
+    setSelectedFromInput();
+    syncHidden();
+  })();
+</script>
+<script>
+  (function () {
+    const forms = document.querySelectorAll("form[data-loading]");
+    forms.forEach((form) => {
+      form.addEventListener("submit", () => {
+        const button = form.querySelector("button[type='submit']");
+        if (!button) {
+          return;
+        }
+        const loadingText = button.getAttribute("data-loading-text");
+        if (loadingText) {
+          button.textContent = loadingText;
+        }
+        button.disabled = true;
+      });
+    });
+  })();
+ </script>
+{% if article and editable %}
+<div class="row justify-content-center mt-4">
+  <div class="col-12 mx-auto" style="max-width: 1000px;">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h2 class="h6 mb-3">Готово до подання</h2>
+        {% if ml_result %}
+        <ul class="list-unstyled text-muted mb-3">
+          <li>• Основні метадані заповнені</li>
+          <li>• Категорія обрана</li>
+          <li>• Ключові слова підтверджені</li>
+          <li>• PDF-файл можна додати за потреби</li>
+        </ul>
+        <p class="text-muted mb-3">
+          Після подання публікація стане недоступною для редагування до рішення модератора.
+        </p>
+        <button
+          type="submit"
+          class="btn btn-success btn-lg w-100"
+          data-loading-text="Подання..."
+          form="final-metadata-form"
+          formaction="/articles/{{ article.id }}/submit"
+          formmethod="post"
+        >
+          Подати публікацію на модерацію
+        </button>
+        {% else %}
+        <div class="alert alert-warning" role="alert">
+          Перед поданням потрібно виконати ML-аналіз анотації та переглянути рекомендації.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% if article and editable and article.status.value == 'draft' %}
+<div class="row justify-content-center mt-4">
+  <div class="col-12 mx-auto" style="max-width: 1000px;">
+    <div class="card border-0 shadow-sm border-danger-subtle">
+      <div class="card-body p-3">
+        <div class="text-uppercase text-danger small fw-semibold mb-2">Небезпечна дія</div>
+        <p class="text-muted mb-3">
+          Видалення чернетки остаточно прибере її з вашого списку публікацій. Цю дію не можна скасувати.
+        </p>
+        <form
+          method="post"
+          action="/articles/{{ article.id }}/delete"
+          onsubmit="return confirm('Ви впевнені, що хочете видалити цю чернетку?');"
+        >
+          <button type="submit" class="btn btn-danger btn-sm">Видалити чернетку</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
